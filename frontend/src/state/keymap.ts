@@ -83,6 +83,7 @@ export const KEYMAP = [
   },
   { id: "focus-editor", group: "Tabs", name: "Focus Editor", keys: { mac: ["Cmd-e"], other: ["Ctrl-e"] }, caught: ["page"] },
   { id: "focus-result", group: "Tabs", name: "Focus Result", keys: { mac: ["Cmd-r"], other: ["Ctrl-r"] }, caught: ["page"] },
+  { id: "close-results", group: "Tabs", name: "Close All Results", keys: none, caught: [] },
 
   { id: "run", group: "Query", name: "Run", keys: { mac: ["Cmd-Enter"], other: ["Ctrl-Enter"] }, caught: ["menu", "local"] },
   {

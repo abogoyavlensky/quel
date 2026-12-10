@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/context-menu";
 import { ResultGrid } from "@/grid/ResultGrid";
 import { cn } from "@/lib/utils";
-import { cancelConnect, closeResult, connectProfile, pin, renameResult, selectResult } from "@/state/runner";
+import { cancelConnect, closeAllResults, closeResult, connectProfile, pin, renameResult, selectResult } from "@/state/runner";
 import { type EditorTab, MESSAGES, selectedWorkspace, useApp } from "@/state/store";
 import { MessagesView } from "./MessagesView";
 import { NameInput } from "./NameInput";
@@ -92,8 +92,8 @@ function NotConnected({ banner }: { banner: boolean }) {
 // instead of the run hint, and a refused run puts a banner above the
 // results. The footer under them says what a run is doing, or the shown
 // result's rows and time. Double-click a result tab to name it; right-click
-// for Rename, Keep and Close. A blank name gives back the statement. A kept
-// tab drags to a new place in the strip (useResultTabDrag); other tabs and
+// for Rename, Keep, Close and Close All, or on Messages for Close All, while
+// there are results. A blank name gives back the statement. A kept tab drags to a new place in the strip (useResultTabDrag); other tabs and
 // Messages do not move.
 export function ResultTabs({ tab }: { tab: EditorTab }) {
   const [editing, setEditing] = useState<string | null>(null);
@@ -118,10 +118,19 @@ export function ResultTabs({ tab }: { tab: EditorTab }) {
           dragging && "cursor-grabbing **:cursor-grabbing",
         )}
       >
-        <TabButton selected={tab.active === MESSAGES} onSelect={() => selectResult(tab.id, MESSAGES)}>
-          <MessageSquare className="size-4" />
-          <span className="pr-1">Messages</span>
-        </TabButton>
+        {/* Disabled, not left out: the tab must not remount (and lose
+            focus) as results come and go. */}
+        <ContextMenu>
+          <ContextMenuTrigger asChild disabled={tab.results.length === 0}>
+            <TabButton selected={tab.active === MESSAGES} onSelect={() => selectResult(tab.id, MESSAGES)}>
+              <MessageSquare className="size-4" />
+              <span className="pr-1">Messages</span>
+            </TabButton>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem onSelect={() => closeAllResults(tab.id)}>Close All</ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
         {tab.results.map((r) => (
           <ContextMenu key={r.id}>
             <ContextMenuTrigger asChild>
@@ -191,6 +200,7 @@ export function ResultTabs({ tab }: { tab: EditorTab }) {
               </ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem onSelect={() => closeResult(tab.id, r.id)}>Close</ContextMenuItem>
+              <ContextMenuItem onSelect={() => closeAllResults(tab.id)}>Close All</ContextMenuItem>
             </ContextMenuContent>
           </ContextMenu>
         ))}
