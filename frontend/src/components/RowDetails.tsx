@@ -1,7 +1,7 @@
-import { memo, useEffect, useMemo, useState } from "react";
-import { Check, Copy, X } from "lucide-react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { Check, Copy, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { JsonCode } from "@/grid/JsonCode";
 import { jsonText, rowAsJson } from "@/grid/json";
 import { MarkedText } from "@/grid/Marked";
@@ -21,7 +21,7 @@ import { activeTabOf, selectedWorkspace, useApp } from "@/state/store";
 // text, ignoring case, and highlights the matches inside values. It
 // searches what the panel shows: a JSON value as formatted (so
 // `"status": "x"` finds {"status":"x"}), anything else as its text. NULL
-// never matches.
+// never matches. The ✕, or Escape in the field, empties it.
 
 const COPIED_MS = 1500;
 
@@ -130,6 +130,7 @@ export function RowDetails() {
   });
   const engine = useApp((s) => s.profiles.find((p) => p.id === s.selected)?.engine ?? null);
   const [filter, setFilter] = useState("");
+  const input = useRef<HTMLInputElement>(null);
 
   const index = result?.selectedRow ?? null;
   const row = result && index !== null ? result.rows[index] : undefined;
@@ -151,6 +152,13 @@ export function RowDetails() {
         })
       : [];
 
+  const onFilterKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Escape" || filter === "") return;
+    e.preventDefault();
+    e.stopPropagation();
+    setFilter("");
+  };
+
   return (
     <aside aria-label="Row details" className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b px-3">
@@ -167,13 +175,35 @@ export function RowDetails() {
       {result && row ? (
         <>
           <div className="shrink-0 border-b p-2">
-            <Input
-              aria-label="Filter columns and values"
-              placeholder="Filter columns and values"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className="h-7 text-xs md:text-xs"
-            />
+            <InputGroup className="h-7">
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={input}
+                aria-label="Filter columns and values"
+                placeholder="Filter columns and values"
+                className="text-xs md:text-xs"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                onKeyDown={onFilterKeyDown}
+              />
+              {filter !== "" && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    aria-label="Clear filter"
+                    title="Clear filter"
+                    onClick={() => {
+                      setFilter("");
+                      input.current?.focus();
+                    }}
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {fields.length > 0 ? (

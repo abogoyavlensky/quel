@@ -19,6 +19,8 @@ const grid = (page: Page) => page.getByRole("grid", { name: "Result" });
 const row = (page: Page, n: number) => grid(page).locator(`[role="row"][aria-rowindex="${n + 1}"]`);
 const details = (page: Page) => page.getByRole("complementary", { name: "Row details" });
 const field = (page: Page, name: string) => details(page).getByRole("group", { name, exact: true });
+// Every field shown: the filter's input group is a group too, but unnamed.
+const fields = (page: Page) => details(page).locator('[role="group"][aria-label]');
 
 test("shows, copies and filters the selected row's values", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
@@ -60,28 +62,44 @@ test("shows, copies and filters the selected row's values", async ({ page, conte
   // The filter matches column names.
   const filter = details(page).getByLabel("Filter columns and values");
   await filter.fill("na");
-  await expect(details(page).getByRole("group")).toHaveCount(1);
+  await expect(fields(page)).toHaveCount(1);
   await expect(field(page, "name")).toBeVisible();
   await expect(field(page, "name").locator("mark")).toHaveCount(0);
 
   // And values, JSON as the panel shows it: formatted, so "n": 1.1 finds
   // the stored "n":1.10. The match is highlighted inside the JSON.
   await filter.fill("TAGS");
-  await expect(details(page).getByRole("group")).toHaveCount(1);
+  await expect(fields(page)).toHaveCount(1);
   await expect(field(page, "doc").locator("mark")).toHaveText("tags");
   await filter.fill('"n": 1.1');
-  await expect(details(page).getByRole("group")).toHaveCount(1);
+  await expect(fields(page)).toHaveCount(1);
   // It spans several colored tokens, so it is several marks.
   await expect.poll(async () => (await field(page, "doc").locator("mark").allInnerTexts()).join("")).toBe('"n": 1.1');
 
   // A plain value matches too; NULL never does.
   await filter.fill("customer 3");
-  await expect(details(page).getByRole("group")).toHaveCount(1);
+  await expect(fields(page)).toHaveCount(1);
   await expect(field(page, "name").locator("mark")).toHaveText("customer 3");
   await filter.fill("null");
-  await expect(details(page).getByRole("group")).toHaveCount(0);
+  await expect(fields(page)).toHaveCount(0);
   await expect(details(page)).toContainText("No columns or values match.");
-  await filter.fill("");
+
+  // The ✕ shows while there is text (spaces too), empties the field and
+  // leaves the cursor in it. Escape empties it and keeps the panel.
+  const clear = details(page).getByRole("button", { name: "Clear filter" });
+  await clear.click();
+  await expect(filter).toHaveValue("");
+  await expect(filter).toBeFocused();
+  await expect(clear).toHaveCount(0);
+  await expect(fields(page)).toHaveCount(4);
+  await filter.fill("  ");
+  await expect(clear).toBeVisible();
+  await filter.fill("name");
+  await expect(fields(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(filter).toHaveValue("");
+  await expect(filter).toBeFocused();
+  await expect(fields(page)).toHaveCount(4);
 
   // The key closes it, even from the editor, and leaves the text alone.
   const sql = await page.getByLabel("SQL editor").innerText();
