@@ -282,7 +282,8 @@ Find (`Cmd+F`, with replace behind a chevron) and Go to Line
 (`Cmd+Alt+G`) are CodeMirror panels docked at the top of the editor, clear
 of the Run button. The Run button keeps 16px from the right and 12px
 from the bottom inside the editor's scrollbars (`useScrollbarInset`), so
-it never covers them. CodeMirror owns their lifecycle, and React draws their
+it never covers them. Run and Stop are opaque: Run's tint is mixed over
+the editor's background, so no SQL shows through. CodeMirror owns their lifecycle, and React draws their
 controls into them through portals (`editor/panels.ts`,
 `editor/EditorPanels.tsx`). Only one is open at a time. Each tab keeps its
 own query and open panel, which a tab switch restores without taking the
@@ -390,13 +391,16 @@ Each statement of a run gets its own result tab when it starts. The tab
 stays empty while the statement runs (the footer says "Running…"), then
 shows what it came to: its rows, the rows affected, the error, or "Query
 canceled." All kinds of tab pin and close alike; closing a running one
-cancels the run. A run first drops the editor tab's unpinned results, so a
+cancels the run. Close All, in the right-click menu of the result tabs and
+of Messages, or the palette's Close All Results, closes every result of the
+editor tab at once, kept ones too, and leaves Messages with its log; it
+shows only while there are results. A run first drops the editor tab's unpinned results, so a
 script's results are replaced together. A **pinned** tab is never replaced
 and keeps its rows until closed; its cursor closes on the next run in its
 tab, as above.
 
 A result tab shows its statement until it is given a name: double-click it,
-or right-click for Rename, Keep result and Close. The name is shown in the UI
+or right-click for Rename, Keep result, Close and Close All. The name is shown in the UI
 font, not the SQL one, and the tooltip is always the statement. A blank name
 gives the statement back. The name lives in memory with its result, through
 the change from running to what the statement came to. Renaming does not
@@ -820,6 +824,8 @@ or shown value contains the text, ignoring case, and highlights the
 matches inside values, inside the coloured JSON tokens too. It searches
 what the panel shows: a JSON value as formatted, so `"status": "x"` finds
 a stored `{"status":"x"}`; anything else as its text. NULL never matches.
+The ✕ in the field, there while it has text, and Escape empty it, as in the
+structure tree's filter.
 
 Each value's copy button copies it as stored (never the formatted
 JSON) and is disabled for NULL. "Copy row as JSON" maps column names to

@@ -273,6 +273,49 @@ describe("runStatements", () => {
     expect(tab().results).toHaveLength(0);
   });
 
+  it("closes all results, kept ones too, and their open cursors", async () => {
+    api.run.mockResolvedValueOnce(rowsResult(1, false)).mockResolvedValueOnce(rowsResult(500, true));
+    await runner.runStatements(tabId(), stmts("select 1; select 2"));
+    const [done, open] = tab().results.map((r) => r.id);
+    runner.pin(tabId(), done);
+    runner.pin(tabId(), open);
+    const messages = tab().messages;
+    runner.newTab();
+    const second = tabId();
+    api.run.mockResolvedValueOnce(rowsResult(500, true));
+    await runner.runStatements(second, stmts("select 3"));
+    const other = tab().results[0].id;
+    const first = ws().tabs[0].id;
+
+    runner.closeAllResults(first);
+    expect(ws().tabs[0]).toMatchObject({ results: [], active: MESSAGES, messages });
+    expect(api.closeResult.mock.calls).toEqual([[open]]);
+    expect(api.cancel).not.toHaveBeenCalled();
+    // The other editor tab keeps its results.
+    expect(tab().results.map((r) => r.id)).toEqual([other]);
+    expect(tab().active).toBe(other);
+
+    runner.closeAllResults(first);
+    expect(api.closeResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("closing all results cancels the run and stops its script", async () => {
+    const second = deferred<RunResult>();
+    api.run.mockResolvedValueOnce(rowsResult(500, true)).mockReturnValueOnce(second.promise);
+    const running = runner.runStatements(tabId(), stmts("select 1; select 2; select 3"));
+    await vi.waitFor(() => expect(api.run).toHaveBeenCalledTimes(2));
+    const runningId = tab().results[1].id;
+    runner.closeAllResults(tabId());
+    expect(api.cancel.mock.calls).toEqual([[runningId]]);
+    expect(tab().results).toHaveLength(0);
+    // The cancel came too late: the reply's cursor closes, and no tab is back.
+    second.resolve(rowsResult(500, true));
+    await running;
+    expect(api.closeResult).toHaveBeenCalledWith(runningId);
+    expect(api.run).toHaveBeenCalledTimes(2);
+    expect(tab()).toMatchObject({ results: [], active: MESSAGES, runningQueryId: null, stopping: false });
+  });
+
   it("replaces unpinned results and keeps pinned ones, closed", async () => {
     api.run.mockResolvedValue(rowsResult(500, true));
     await runner.runStatements(tabId(), stmts("select 1"));

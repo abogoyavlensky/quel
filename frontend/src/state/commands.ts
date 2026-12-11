@@ -5,6 +5,7 @@ import { openProfileDialog } from "./profiles";
 import {
   cancel,
   cancelConnect,
+  closeAllResults,
   closeTab,
   connectProfile,
   disconnectProfile,
@@ -94,6 +95,16 @@ export function commands(s: AppState): Command[] {
         group: "Tabs",
         title: "Focus Result",
         run: () => void setTimeout(focusResult),
+      },
+  );
+  add(
+    loaded &&
+      tab!.results.length > 0 && {
+        id: "close-results",
+        keepsFocus: true,
+        group: "Tabs",
+        title: "Close All Results",
+        run: () => closeAllResults(tab!.id),
       },
   );
 

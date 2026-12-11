@@ -15,6 +15,9 @@ import { keyLabelOf } from "@/state/keymap";
 // keeps its caret. Keyed by tab in AppShell: switching tabs starts the
 // delay over. It keeps 16px from the right and 12px from the bottom inside
 // the editor's scrollbars, so it never covers them (useScrollbarInset).
+// Both buttons are opaque out to the border, so no SQL shows through:
+// Run's tint is mixed over the editor's background, and bg-clip-border
+// fills under the button's transparent border.
 
 export function RunButton({ tab }: { tab: EditorTab }) {
   const stop = useDelayed(isRunning(tab), 300);
@@ -28,7 +31,7 @@ export function RunButton({ tab }: { tab: EditorTab }) {
         <Button
           size="sm"
           variant="secondary"
-          className="shadow-sm"
+          className="bg-clip-border shadow-sm"
           aria-label="Stop"
           title={`Stop (${keyLabelOf("cancel")})`}
           disabled={tab.stopping}
@@ -42,7 +45,7 @@ export function RunButton({ tab }: { tab: EditorTab }) {
         <Button
           size="sm"
           variant="secondary"
-          className="bg-primary/10 text-primary shadow-none hover:bg-primary/15"
+          className="bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))] bg-clip-border text-primary shadow-sm hover:bg-[color-mix(in_oklab,var(--primary)_15%,var(--background))]"
           aria-label="Run"
           title={`Run statement (${keyLabelOf("run")}) · Run all (${keyLabelOf("run-script")})`}
           onMouseDown={keepFocus}

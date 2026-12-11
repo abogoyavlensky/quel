@@ -818,14 +818,27 @@ export function renameResult(tabId: string, resultId: string, name: string): voi
 }
 
 export function closeResult(tabId: string, resultId: string): void {
-  const r = findTab(tabId)?.results.find((x) => x.id === resultId);
-  if (!r) return;
-  if (r.kind === "rows" && r.cursor === "open") void api.closeResult(resultId).catch(() => {});
-  if (r.kind === "running") cancel(tabId);
+  closeResults(tabId, (r) => r.id === resultId);
+}
+
+// Every result of the tab, kept ones too. Its messages stay.
+export function closeAllResults(tabId: string): void {
+  closeResults(tabId, () => true);
+}
+
+// Open cursors close on the backend, and closing a running statement's
+// result cancels the run.
+function closeResults(tabId: string, closes: (r: ResultTab) => boolean): void {
+  const closing = findTab(tabId)?.results.filter(closes) ?? [];
+  if (closing.length === 0) return;
+  for (const r of closing) {
+    if (r.kind === "rows" && r.cursor === "open") void api.closeResult(r.id).catch(() => {});
+  }
+  if (closing.some((r) => r.kind === "running")) cancel(tabId);
   updateTab(tabId, (t: EditorTab) => {
-    const results = t.results.filter((x) => x.id !== resultId);
-    const active = t.active === resultId ? (results.at(-1)?.id ?? MESSAGES) : t.active;
-    return { ...t, results, active };
+    const results = t.results.filter((r) => !closes(r));
+    const shown = t.active === MESSAGES || results.some((r) => r.id === t.active);
+    return { ...t, results, active: shown ? t.active : (results.at(-1)?.id ?? MESSAGES) };
   });
 }
 

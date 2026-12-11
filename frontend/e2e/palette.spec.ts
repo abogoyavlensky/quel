@@ -1,5 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { ensureProfile, expectConnected, expectNotConnected, profileRow } from "./connect";
+import { connectFixture, ensureProfile, expectConnected, expectNotConnected, profileRow } from "./connect";
 
 // The two palettes and the keys that reach the editor and the tabs: ⌘P goes
 // to a connection, ⇧⌘P runs a command, ⌘E and ⌘1–9 move to the editor and
@@ -100,6 +100,39 @@ test("palettes, the editor key and the tab keys", async ({ page }) => {
   await expect(page.getByLabel("Name")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Close All Results closes the tab's results, even hidden, and keeps the editor's focus", async ({ page }) => {
+  await connectFixture(page, db);
+  const resultTabs = page.getByRole("tablist", { name: "Results" }).getByRole("tab");
+  const run = async () => {
+    await editor(page).click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.insertText("select 1 as a; select 2 as b;");
+    await page.keyboard.press("ControlOrMeta+Shift+Enter");
+    await expect(resultTabs).toHaveCount(3);
+    await expect(resultTabs.nth(2)).toHaveAttribute("aria-selected", "true");
+  };
+
+  // Not offered with nothing to close.
+  await page.keyboard.press("ControlOrMeta+Shift+p");
+  const palette = dialog(page, "Command Palette");
+  await expect(palette.getByRole("option", { name: "New Tab" })).toBeVisible();
+  await expect(palette.getByRole("option", { name: "Close All Results" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await run();
+  await choose(page, "ControlOrMeta+Shift+p", "Command Palette", "Close All Results");
+  await expect(resultTabs).toHaveCount(1);
+  await expect(resultTabs.first()).toHaveAttribute("aria-selected", "true");
+  await expect(editor(page)).toBeFocused();
+
+  await run();
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(resultTabs).toHaveCount(0);
+  await choose(page, "ControlOrMeta+Shift+p", "Command Palette", "Close All Results");
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(resultTabs).toHaveCount(1);
 });
 
 // Server mode has no window to scale, but the level goes through the backend

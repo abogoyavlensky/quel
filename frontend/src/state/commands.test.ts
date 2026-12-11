@@ -4,6 +4,7 @@ vi.mock("@/editor/states", () => ({ focusEditor: vi.fn() }));
 const runner = vi.hoisted(() => ({
   cancel: vi.fn(),
   cancelConnect: vi.fn(),
+  closeAllResults: vi.fn(),
   closeTab: vi.fn(),
   connectProfile: vi.fn(),
   disconnectProfile: vi.fn(),
@@ -163,6 +164,25 @@ describe("commands", () => {
     expect(got.slice(got.indexOf("focus-editor"), got.indexOf("focus-editor") + 2)).toEqual(["focus-editor", "focus-result"]);
     const entry = commands(withResult("r1")).find((c) => c.id === "focus-result")!;
     expect(entry.keepsFocus).toBeFalsy();
+  });
+
+  it("offers Close All Results while the tab has results, whichever is shown", () => {
+    expect(ids(state())).not.toContain("close-results");
+    const s = state("disconnected", (w) => {
+      w.tabs[0].results = [{ id: "r1", kind: "error" } as (typeof w.tabs)[0]["results"][number]];
+      w.tabs[0].active = "messages";
+    });
+    expect(ids(s)).toContain("close-results");
+    expect(ids({ ...s, resultsHidden: true })).toContain("close-results");
+    const failed = state("disconnected", (w) => {
+      w.tabs[0].results = s.workspaces.p.tabs[0].results;
+      w.loadError = "boom";
+    });
+    expect(ids(failed)).not.toContain("close-results");
+    const entry = commands(s).find((c) => c.id === "close-results")!;
+    expect(entry.keepsFocus).toBe(true);
+    void entry.run();
+    expect(runner.closeAllResults).toHaveBeenCalledWith(s.workspaces.p.tabs[0].id);
   });
 
   it("offers the sidebar entry only with a tab strip, titled after the sidebar", () => {

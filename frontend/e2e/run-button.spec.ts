@@ -47,3 +47,25 @@ test("the Run button stays clear of both scrollbars", async ({ page }) => {
   expect(Math.abs(box.x + box.width - v - 16 - (b.x + b.width))).toBeLessThanOrEqual(1);
   expect(Math.abs(box.y + box.height - h - 12 - (b.y + b.height))).toBeLessThanOrEqual(1);
 });
+
+test("no SQL shows through the Run button", async ({ page }) => {
+  await connectFixture(page, db);
+  const run = page.getByRole("button", { name: "Run", exact: true });
+  // The background's color, and its opacity (0-255) as a canvas paints it.
+  const background = () =>
+    run.evaluate((el) => {
+      const color = getComputedStyle(el).backgroundColor;
+      const ctx = document.createElement("canvas").getContext("2d")!;
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return { color, alpha: ctx.getImageData(0, 0, 1, 1).data[3] };
+    });
+  const rest = await background();
+  expect(rest.alpha).toBe(255);
+  // Under the transparent border too.
+  expect(await run.evaluate((el) => getComputedStyle(el).backgroundClip)).toBe("border-box");
+
+  await run.hover();
+  await expect.poll(async () => (await background()).color).not.toBe(rest.color);
+  expect((await background()).alpha).toBe(255);
+});

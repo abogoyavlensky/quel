@@ -122,3 +122,37 @@ test("a kept result tab drags to a new place; others stay", async ({ page }) => 
   await runScript(page, "select 4 as d;");
   await expect.poll(() => order(page)).toEqual(["select 3 as c", "select 1 as a", "select 4 as d"]);
 });
+
+test("Close All, from a result tab or Messages, closes every result", async ({ page }) => {
+  await connectFixture(page, db);
+  const messages = resultTabs(page).first();
+  const closeAll = page.getByRole("menuitem", { name: "Close All", exact: true });
+
+  // Nothing to close: Messages has no menu.
+  await messages.click({ button: "right" });
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // From a result tab, a kept one included. Messages stays, with its log.
+  await runThree(page);
+  await resultTabs(page).nth(1).hover();
+  await resultTabs(page).nth(1).getByRole("button", { name: "Keep result" }).click();
+  await resultTabs(page).nth(2).click({ button: "right" });
+  await closeAll.click();
+  await expect(resultTabs(page)).toHaveCount(1);
+  await expect(messages).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-quel-results]")).toContainText("select 3 as c");
+
+  // From Messages, whose only item it is, with the keyboard.
+  await runThree(page);
+  await messages.click({ button: "right" });
+  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(closeAll).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(resultTabs(page)).toHaveCount(1);
+  await expect(messages).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+
+  // The page still takes clicks and runs.
+  await runThree(page);
+});
